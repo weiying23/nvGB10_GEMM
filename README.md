@@ -5,6 +5,10 @@
 全程与 cuBLAS 对拍精度（`max_rel_err = 0`，逐位一致）。每轮的完整记录见 `reports/bf16/`（v00–v13）与 `reports/fp8/`（FP8 线），
 硬件全景见 `hardware.md`。
 
+## TileLang 学习与实测（新增）
+
+新增 [TileLang BF16 GEMM 教程](tilelang/TUTORIAL.md)、[完整实测报告](tilelang/RESULTS.md) 与可运行代码（`tilelang/`）。内容覆盖 SM121/SM121A、自动 warp specialization、TMA/mbarrier、shared-memory 生命周期、形状分派及 CUDA Graph 正确性验证。本次测试矩阵中的方形、非 2 幂和尾部/非方形实例均找到超过 v14 与同会话 cuBLAS 的 TileLang 配置；具体口径和小幅领先的限制见报告。
+
 ## 测试运行环境
 
 | 项目 | 配置 |

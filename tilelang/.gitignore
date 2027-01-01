@@ -1,0 +1,6 @@
+.venv/
+.wheels/
+__pycache__/
+generated/
+results/
+*.pyc
