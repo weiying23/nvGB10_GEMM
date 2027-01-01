@@ -1,5 +1,7 @@
 # GB10 TileLang BF16 GEMM：实测结果与学习结论
 
+> 90% 峰值利用率的专项攻关、生成码/SASS 资源检查和消融证据见 [OPTIMIZATION_90.md](OPTIMIZATION_90.md)；该目标目前尚未稳定达到。
+
 ## 1. 先给结论
 
 **在本次完整测试矩阵中，每种形状都找到了同时超过 CUDA v14 和同会话 cuBLAS 的 TileLang 配置。**

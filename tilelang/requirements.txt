@@ -4,3 +4,6 @@
 # GB10 / SM121, Python 3.12, Linux aarch64
 torch==2.11.0+cu130
 tilelang==0.1.16
+
+# ablate_tilelang.py 使用 tilelang.testing 的缓存隔离工具
+pytest==9.2.0

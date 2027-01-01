@@ -363,3 +363,29 @@ GB10 有 48 个 SM。CTA 少于 48 时可能有 SM 没有工作，但更大的 w
 - 将 v14 中仍然有效的手写优化逐步移植到 TileLang。
 
 这样 TileLang 才是一个你可以掌控的 kernel 编写工具，而不是一个偶尔跑出高分的黑盒。
+
+---
+
+## 9. 进阶：定位峰值之外的损失
+
+当你已经能跑出较高 TFLOPS 后，下一步不是继续盲目扫参数，而是问：“剩余时间究竟花在什么地方？”
+
+本机以 118.37 TFLOPS 为固定峰值，90% 对应 106.53 TFLOPS。当前内核虽然已接近这一目标，但消融显示主要剩余损失来自 epilogue 转换/STSM/同步，其次才是装载和 LDSM；高负载时钟下降也有贡献。
+
+复现实验：
+
+```bash
+.venv/bin/python ablate_tilelang.py \
+  --modes baseline,no_tma_store,no_epilogue,no_loads,no_ldsm \
+  --rounds 5 --graph-nodes 5 --output results/my_ablation.jsonl
+```
+
+注意：`baseline` 之外的消融输出不再保证数学正确，不能作为有效 GEMM 成绩。它们只回答“删除某个组件后，时间如何变化”。
+
+persistent 的直接写回探针可这样运行：
+
+```bash
+.venv/bin/python persistent_auto_gemm.py --direct --rounds 5 --graph-nodes 5
+```
+
+完整的资源报告、SASS 指令统计、正负候选和未达标结论见 [OPTIMIZATION_90.md](OPTIMIZATION_90.md)。

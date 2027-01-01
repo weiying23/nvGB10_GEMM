@@ -1,12 +1,12 @@
 # GB10 上的 TileLang BF16 GEMM
 
-**建议先读 [TUTORIAL.md](TUTORIAL.md)，从最小示例开始学习；性能汇总见 [RESULTS.md](RESULTS.md)。**
+**建议先读 [TUTORIAL.md](TUTORIAL.md)，从最小示例开始学习；性能汇总见 [RESULTS.md](RESULTS.md)；90% 峰值攻关见 [OPTIMIZATION_90.md](OPTIMIZATION_90.md)。**
 
 本目录用 TileLang 0.1.16 实现与 `bf16/gemm_v14.cu` 相同语义的 GEMM：
 
 - `A[M,K]`、`B[K,N]`、`C[M,N]` 均为行主序；
 - A/B/C 使用 BF16，累加器使用 FP32；
-- 编译目标固定为 `sm_121`；
+- 普通路径使用 `sm_121`，自动 WS 路径使用 `sm_121a`；
 - 基准使用预分配输出、CUDA Graph、至少 30 ms 热身及至少 20 ms 计时窗；
 - 每轮测量 TileLang 和同一进程内的 cuBLAS（经 PyTorch `torch.mm` 调用），轮流交换 A/B 测量顺序；
 - 直接调用和 CUDA Graph 重放都会清空输出并重新对拍，避免把未捕获内核造成的旧结果误认为高性能；
@@ -20,6 +20,9 @@
 - `lesson03_tma_pipeline.py`：手工 stage/parity 与 256+128 线程角色，作为自动 WS 的对照。
 - `gemm_bf16.py`：配置族、`sm_121/sm_121a`、Graph 校验和严格基准脚本。
 - `RESULTS.md`：实测结果、结论和限制。
+- `OPTIMIZATION_90.md`：90% 峰值利用率攻关、消融证据及尚未达标的结论。
+- `ablate_tilelang.py`：生成码级装载/HMMA/LDSM/epilogue 消融（非生产正确性）。
+- `persistent_auto_gemm.py`：persistent + 自动 WS 的直接/shared 写回探针。
 - `generated/`：生成的 CUDA 源码。
 - `results/`：JSON Lines 原始样本及后台任务日志。
 

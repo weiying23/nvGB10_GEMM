@@ -36,6 +36,13 @@ class Config:
     shared_epilogue: bool = False
     disable_warp_specialized: bool = True
     arch: str = "sm_121"
+    unroll_factor: int | None = None
+    loop_epilogue: bool = False
+    swizzle_order: str = "row"
+    enable_swizzle: bool = True
+    eviction_policy: str | None = None
+    reg_usage_level: int | None = None
+    layout_cost_model: str | None = None
 
 
 CONFIGS = {
@@ -52,6 +59,149 @@ CONFIGS = {
         shared_epilogue=True,
         disable_warp_specialized=False,
         arch="sm_121a",
+    ),
+    "big_auto_ws_121a_unroll2": Config(
+        "big_auto_ws_121a_unroll2",
+        128,
+        256,
+        64,
+        2,
+        256,
+        shared_epilogue=True,
+        disable_warp_specialized=False,
+        arch="sm_121a",
+        unroll_factor=2,
+    ),
+    "big_auto_ws_121a_panel4": Config(
+        "big_auto_ws_121a_panel4",
+        128,
+        256,
+        64,
+        2,
+        256,
+        panel_size=4,
+        shared_epilogue=True,
+        disable_warp_specialized=False,
+        arch="sm_121a",
+    ),
+    "big_auto_ws_121a_panel16": Config(
+        "big_auto_ws_121a_panel16",
+        128,
+        256,
+        64,
+        2,
+        256,
+        panel_size=16,
+        shared_epilogue=True,
+        disable_warp_specialized=False,
+        arch="sm_121a",
+    ),
+    "big_auto_ws_121a_direct": Config(
+        "big_auto_ws_121a_direct",
+        128,
+        256,
+        64,
+        2,
+        256,
+        shared_epilogue=False,
+        disable_warp_specialized=False,
+        arch="sm_121a",
+    ),
+    "big_auto_ws_121a_loop_epilogue": Config(
+        "big_auto_ws_121a_loop_epilogue",
+        128,
+        256,
+        64,
+        2,
+        256,
+        shared_epilogue=True,
+        disable_warp_specialized=False,
+        arch="sm_121a",
+        loop_epilogue=True,
+    ),
+    "big_auto_ws_121a_column8": Config(
+        "big_auto_ws_121a_column8",
+        128,
+        256,
+        64,
+        2,
+        256,
+        shared_epilogue=True,
+        disable_warp_specialized=False,
+        arch="sm_121a",
+        swizzle_order="column",
+    ),
+    "big_auto_ws_121a_noswizzle": Config(
+        "big_auto_ws_121a_noswizzle",
+        128,
+        256,
+        64,
+        2,
+        256,
+        shared_epilogue=True,
+        disable_warp_specialized=False,
+        arch="sm_121a",
+        enable_swizzle=False,
+    ),
+    "big_auto_ws_121a_evictfirst": Config(
+        "big_auto_ws_121a_evictfirst",
+        128,
+        256,
+        64,
+        2,
+        256,
+        shared_epilogue=True,
+        disable_warp_specialized=False,
+        arch="sm_121a",
+        eviction_policy="evict_first",
+    ),
+    "big_auto_ws_121a_evictlast": Config(
+        "big_auto_ws_121a_evictlast",
+        128,
+        256,
+        64,
+        2,
+        256,
+        shared_epilogue=True,
+        disable_warp_specialized=False,
+        arch="sm_121a",
+        eviction_policy="evict_last",
+    ),
+    "big_auto_ws_121a_reglevel5": Config(
+        "big_auto_ws_121a_reglevel5",
+        128,
+        256,
+        64,
+        2,
+        256,
+        shared_epilogue=True,
+        disable_warp_specialized=False,
+        arch="sm_121a",
+        reg_usage_level=5,
+    ),
+    "big_auto_ws_121a_io_aware": Config(
+        "big_auto_ws_121a_io_aware",
+        128,
+        256,
+        64,
+        2,
+        256,
+        shared_epilogue=True,
+        disable_warp_specialized=False,
+        arch="sm_121a",
+        layout_cost_model="io-aware",
+    ),
+    "big_auto_ws_121a_direct_io_aware": Config(
+        "big_auto_ws_121a_direct_io_aware",
+        128,
+        256,
+        64,
+        2,
+        256,
+        shared_epilogue=False,
+        disable_warp_specialized=False,
+        arch="sm_121a",
+        layout_cost_model="io-aware",
     ),
     "b64n256_auto_ws_121a": Config(
         "b64n256_auto_ws_121a",
@@ -70,6 +220,28 @@ CONFIGS = {
         256,
         64,
         2,
+        256,
+        shared_epilogue=True,
+        disable_warp_specialized=False,
+        arch="sm_121a",
+    ),
+    "big_auto_ws_121a_bk32s2": Config(
+        "big_auto_ws_121a_bk32s2",
+        128,
+        256,
+        32,
+        2,
+        256,
+        shared_epilogue=True,
+        disable_warp_specialized=False,
+        arch="sm_121a",
+    ),
+    "big_auto_ws_121a_bk32s3": Config(
+        "big_auto_ws_121a_bk32s3",
+        128,
+        256,
+        32,
+        3,
         256,
         shared_epilogue=True,
         disable_warp_specialized=False,
@@ -208,12 +380,31 @@ def build_kernel(m: int, n: int, k: int, cfg: Config):
             if cfg.shared_epilogue:
                 c_shared = T.alloc_shared((cfg.block_m, cfg.block_n), dtype)
 
-            T.use_swizzle(panel_size=cfg.panel_size, enable=True)
+            T.use_swizzle(
+                panel_size=cfg.panel_size,
+                order=cfg.swizzle_order,
+                enable=cfg.enable_swizzle,
+            )
             T.clear(c_local)
 
-            for ko in T.Pipelined(T.ceildiv(k, cfg.block_k), num_stages=cfg.stages):
-                T.copy(a[by * cfg.block_m, ko * cfg.block_k], a_shared)
-                T.copy(b[ko * cfg.block_k, bx * cfg.block_n], b_shared)
+            pipeline_annotations = {}
+            if cfg.unroll_factor is not None:
+                pipeline_annotations["pragma_unroll_factor"] = cfg.unroll_factor
+            for ko in T.Pipelined(
+                T.ceildiv(k, cfg.block_k),
+                num_stages=cfg.stages,
+                annotations=pipeline_annotations,
+            ):
+                T.copy(
+                    a[by * cfg.block_m, ko * cfg.block_k],
+                    a_shared,
+                    eviction_policy=cfg.eviction_policy,
+                )
+                T.copy(
+                    b[ko * cfg.block_k, bx * cfg.block_n],
+                    b_shared,
+                    eviction_policy=cfg.eviction_policy,
+                )
                 T.gemm(
                     a_shared,
                     b_shared,
@@ -222,18 +413,28 @@ def build_kernel(m: int, n: int, k: int, cfg: Config):
                 )
 
             if cfg.shared_epilogue:
-                T.copy(c_local, c_shared)
+                if cfg.loop_epilogue:
+                    for i, j in T.Parallel(cfg.block_m, cfg.block_n):
+                        c_shared[i, j] = c_local[i, j]
+                else:
+                    T.copy(c_local, c_shared)
                 T.copy(c_shared, c[by * cfg.block_m, bx * cfg.block_n])
             else:
                 T.copy(c_local, c[by * cfg.block_m, bx * cfg.block_n])
+
+    pass_configs = {
+        PassConfigKey.TL_DISABLE_WARP_SPECIALIZED: cfg.disable_warp_specialized,
+    }
+    if cfg.reg_usage_level is not None:
+        pass_configs[PassConfigKey.TL_PTXAS_REGISTER_USAGE_LEVEL] = cfg.reg_usage_level
+    if cfg.layout_cost_model is not None:
+        pass_configs[PassConfigKey.TL_LAYOUT_COST_MODEL] = cfg.layout_cost_model
 
     return tilelang.compile(
         gemm,
         out_idx=None,
         target={"kind": "cuda", "arch": cfg.arch},
-        pass_configs={
-            PassConfigKey.TL_DISABLE_WARP_SPECIALIZED: cfg.disable_warp_specialized,
-        },
+        pass_configs=pass_configs,
     )
 
 
